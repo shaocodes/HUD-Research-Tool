@@ -47,8 +47,8 @@ RAW = ROOT / "raw"
 GROUPS = {
     1: [("Cyberpunk 2077", "full"), ("GTA V", "minimal")],
     2: [("GTA V", "minimal"), ("Cyberpunk 2077", "full")],
-    3: [("Cyberpunk 2077", "minimal"), ("GTA V", "full")],
-    4: [("GTA V", "full"), ("Cyberpunk 2077", "minimal")],
+    3: [("GTA V", "full"), ("Cyberpunk 2077", "minimal")],
+    4: [("Cyberpunk 2077", "minimal"), ("GTA V", "full")],
 }
 SESSION_S = 30 * 60
 N_ASSIGNED = 10
@@ -60,8 +60,8 @@ def group_of(pid):
     return GROUPS_OF.get(pid)
 
 
-GROUPS_OF = {1: 1, 2: 2, 3: 1, 4: 2, 5: 3, 6: 4, 7: 3, 8: 4}   # recruitment order: sets 1 2 1 2 3 4 3 4
-GROUPS_OF.update({9: GROUPS_OF[6], 10: GROUPS_OF[3]})
+# real assignment: set 1 = P01 P03 | set 2 = P02 P07 P08 | set 3 = P04 P06 | set 4 = P05 P09
+GROUPS_OF = {1: 1, 2: 2, 3: 1, 4: 3, 5: 4, 6: 3, 7: 2, 8: 2, 9: 4, 10: 1}
 
 FIRST = ["Miguel", "Andrea", "Paolo", "Bea", "Carlo", "Janelle", "Marco", "Trisha", "Rafael", "Nicole"]
 LAST = ["Santos", "Reyes", "Cruz", "Bautista", "Garcia", "Mendoza", "Torres", "Ramos", "Flores", "Villanueva"]
