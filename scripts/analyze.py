@@ -40,18 +40,19 @@ for d in (RES, FIG, DASH):
     d.mkdir(exist_ok=True, parents=True)
 
 BIN_S = 10
+SESSION_S = 20 * 60          # each game session is 20 minutes
 SATURATION_RUN = 3
 MATCH_WINDOW_S = 3       # a practice tag counts if within 3 s of the reference event
 
 # ---- hypotheses: edit to match the research questions ------------------------------
 # (label, column in session_metrics, what the hypothesis says, RQ it answers)
 HYPOTHESES = [
-    ("H1", "navigation_error_per_min", "Navigation errors per active minute differ between full and minimal HUD", "RQ (comprehension)"),
-    ("H2", "sa_accuracy", "Situation-awareness accuracy differs between full and minimal HUD", "RQ (comprehension)"),
-    ("H3", "gaze_game_world", "Share of gaze on the game world differs between full and minimal HUD", "RQ (immersion)"),
+    ("H1", "sa_accuracy", "HUD condition is associated with a difference in situation-awareness accuracy", "CI-RQ3 (comprehension)"),
+    ("H2", "navigation_error_per_min", "HUD condition is associated with a difference in navigation errors per active minute", "CI-RQ3 / RQ4 (comprehension, unintended actions)"),
+    ("H3", "gaze_game_world", "HUD condition is associated with a difference in the share of gaze on the game world", "CI-RQ3 (immersion)"),
 ]
 ALPHA = 0.05                   # family-wise, two-tailed
-LIT_EFFECT_D = 0.8             # expected effect size from related literature (Cohen's d_z); replace with the cited value
+LIT_EFFECT_D = 0.65            # from the paper: between medium (0.5) and large (0.8), Caroux et al. 2022 etc.
 POWER_TARGET = 0.80
 
 m = pd.read_csv(CLEAN / "session_metrics.csv")
@@ -141,7 +142,7 @@ not_rated = {c for c, l in EV.items() if l in ("objective_received", "objective_
 for ev in sorted(set(ev_a["event"]) - not_rated):
     va, vb = [], []
     for p, s in double.itertuples(index=False):
-        bins = np.arange(0, 1800 + BIN_S, BIN_S)
+        bins = np.arange(0, SESSION_S + BIN_S, BIN_S)
         seg = skips[(skips["participant"] == p) & (skips["session"] == s)]
         keep = np.ones(len(bins) - 1, bool)
         for a, b in zip(seg["start_s"], seg["end_s"]):
@@ -216,12 +217,9 @@ z_crit = norm.ppf(1 - alpha_tail)          # value read from the z-table
 
 
 def ttest_power(d, n, alpha_two):
-    """Power of a two-sided paired t-test for effect d_z with n pairs (Wilcoxon is ~95% as efficient)."""
-    n_eff = n * 3 / np.pi                  # asymptotic relative efficiency of Wilcoxon vs t
-    df = max(n_eff - 1, 1)
-    tc = t_dist.ppf(1 - alpha_two / 2, df)
-    nc = d * np.sqrt(n_eff)
-    return float(1 - nct.cdf(tc, df, nc) + nct.cdf(-tc, df, nc))
+    """Power by the z-approximation used in the paper: Phi(d * sqrt(n) - z_(alpha/2))."""
+    zc = norm.ppf(1 - alpha_two / 2)
+    return float(norm.cdf(abs(d) * np.sqrt(n) - zc) + norm.cdf(-abs(d) * np.sqrt(n) - zc))
 
 
 def min_detectable_d(n, alpha_two, power=POWER_TARGET):
@@ -306,10 +304,10 @@ C_FULL, C_MIN, INK, INK2, GRID = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#e
 plt.rcParams.update({"font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "axes.edgecolor": GRID, "axes.labelcolor": INK2, "xtick.color": INK2,
                      "ytick.color": INK2, "axes.spines.top": False, "axes.spines.right": False})
 fig, axes = plt.subplots(1, 4, figsize=(15, 5))
-for ax, (col, title, unit) in zip(axes, [("full_map_open_per_min", "Full-map opens", "Times the full map was opened\nper minute of play  (higher = checked more)"),
-                                         ("navigation_error_per_min", "Navigation errors", "Wrong turns / navigation mistakes\nper minute of play  (higher = more lost)"),
-                                         ("time_to_objective_s", "Time to objective", "Seconds to reach the objective\n(higher = slower)"),
-                                         ("sa_comprehension", "SA comprehension", "HUD questions answered correctly (%)\n(higher = understood more)")]):
+for ax, (col, title, unit) in zip(axes, [("full_map_open_per_min", "Full-map opens", "Full-map opens\nper minute of active play"),
+                                         ("navigation_error_per_min", "Navigation errors", "Navigation errors\nper minute of active play"),
+                                         ("time_to_objective_s", "Time to objective", "Time to reach the objective\n(seconds)"),
+                                         ("sa_comprehension", "SA comprehension", "SA questions answered\ncorrectly (%)")]):
     w = paired(col)
     if col.startswith("sa_"):
         w = w * 100                               # proportion -> percent
@@ -328,7 +326,7 @@ for ax, (col, title, unit) in zip(axes, [("full_map_open_per_min", "Full-map ope
     ax.set_ylabel(unit)
     ax.grid(axis="y", color=GRID, lw=.6)
 fig.text(0.01, 0.01, "Each dot is one participant; grey lines join the same person's two sessions; black bars are medians. "
-         "'Per minute of play' counts only active gameplay (idle and loading time removed).",
+         "Active play = the 20-min session minus idle, loading and unusable footage.",
          fontsize=10.5, color=INK2)
 fig.tight_layout(rect=(0, 0.04, 1, 1))
 fig.savefig(FIG / "fig_paired_measures.png", dpi=300)

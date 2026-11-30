@@ -45,7 +45,7 @@ def seed():
         raw_path = CLEAN / "transcripts_names_removed" / f"{sid}.txt"
         docs.append(("sessions", sid, {
             "kind": "study", "participant": r.participant, "session": int(r.session), "game": r.game, "hud": r.hud,
-            "group": int(r.group), "duration_s": 1800, "order": 10 + i, "video": None,
+            "group": int(r.group), "duration_s": 1200, "order": 10 + i, "video": None,
             "transcript_raw": raw_path.read_text(encoding="utf-8") if raw_path.exists() else "",
             "answers": [{"q": q, "question": qtext.get(q, ""), "answer": x} for q, x in zip(a["question"], a["answer"])]}))
 

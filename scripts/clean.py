@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW, CLEAN = ROOT / "raw", ROOT / "clean"
 CLEAN.mkdir(exist_ok=True)
 
-SESSION_LENGTH_S = 30 * 60
+SESSION_LENGTH_S = 20 * 60
 MIN_USABLE_SHARE = 0.50      # sessions with less usable footage are left out of gameplay measures
 EXPERT_CUTOFF = 4            # self-rated 4-5 = more experienced
 PRIMARY_CODER = "A"
@@ -155,7 +155,7 @@ for (pid, s), g in sess.groupby(["participant", "session"]):
     act = SESSION_LENGTH_S - skipped
     usable = act / SESSION_LENGTH_S >= MIN_USABLE_SHARE
     if not usable:
-        log("gameplay", f"{pid} S{s}", f"only {act / 60:.1f} of 30 min usable ({', '.join(f'{k} {v/60:.0f} min' for k, v in by_reason.items())})",
+        log("gameplay", f"{pid} S{s}", f"only {act / 60:.1f} of {SESSION_LENGTH_S // 60} min usable ({', '.join(f'{k} {v/60:.0f} min' for k, v in by_reason.items())})",
             "left out of gameplay measures; interview and SA answers kept")
     active.append({"participant": pid, "session": s, "active_min": act / 60,
                    "skipped_static_min": by_reason.get("static", 0) / 60,

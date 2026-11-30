@@ -50,7 +50,7 @@ GROUPS = {
     3: [("GTA V", "full"), ("Cyberpunk 2077", "minimal")],
     4: [("Cyberpunk 2077", "minimal"), ("GTA V", "full")],
 }
-SESSION_S = 30 * 60
+SESSION_S = 20 * 60
 N_ASSIGNED = 10
 REPLACES = {9: 6, 10: 3}            # P09 replaces P06, P10 replaces P03
 DROPOUT, DEVIATION = 3, 6

@@ -170,7 +170,7 @@ def refresh_session_from_transcript(p, s):
 # ------------------------------------------------------------------ sessions
 def register_session(p, s, game, hud, group, **fields):
     key = sid(p, s)
-    doc = read_doc("sessions", key) or {"kind": "study", "participant": p, "session": int(s), "duration_s": 1800,
+    doc = read_doc("sessions", key) or {"kind": "study", "participant": p, "session": int(s), "duration_s": 1200,
                                         "order": 10 + int(p[1:]) * 2 + int(s), "video": None, "answers": [], "transcript_raw": ""}
     doc.update({"game": game, "hud": hud, "group": int(group)})
     doc.update(fields)
