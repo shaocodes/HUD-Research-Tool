@@ -129,7 +129,43 @@ tags = pd.read_csv(RAW / "gameplay_tags.csv", keep_default_na=False)
 tags["participant"] = tags["participant"].map(norm_pid)
 skips = pd.read_csv(RAW / "gameplay_exclusions.csv")
 skips["participant"] = skips["participant"].map(norm_pid)
-skips = skips[skips["participant"].isin(included) & (skips["coder"] == PRIMARY_CODER)]
+skips = skips[skips["participant"].isin(included)]
+
+# A skipped segment that starts at the very beginning of the video (setup before play)
+# marks where the session really starts; the 20-minute window is counted from there.
+START_GRACE_S = 5
+
+
+def play_start(df):
+    t = 0.0
+    for a, b in sorted(zip(df["start_s"], df["end_s"])):
+        if a <= t + START_GRACE_S:
+            t = max(t, b)
+        else:
+            break
+    return t
+
+
+start_of = {}
+for (pid, s), g in skips.groupby(["participant", "session"]):
+    prim = g[g["coder"] == PRIMARY_CODER]
+    start_of[(pid, s)] = play_start(prim if len(prim) else g)
+for (pid, s), t0 in start_of.items():
+    if t0 > 0:
+        log("gameplay", f"{pid} S{s}", f"play starts at {t0 / 60:.1f} min into the video (setup marked as skipped)",
+            f"20-min window counted from there ({t0 / 60:.1f}-{(t0 + SESSION_LENGTH_S) / 60:.1f} min)")
+
+
+def shift(df, cols):
+    off = [start_of.get((p, s), 0.0) for p, s in zip(df["participant"], df["session"])]
+    df = df.copy()
+    for c in cols:
+        df[c] = df[c] - off
+    return df
+
+
+skips = shift(skips, ["start_s", "end_s"])
+skips = skips[(skips["end_s"] > 0) & (skips["coder"] == PRIMARY_CODER)]
 
 
 def merged_segments(df):
@@ -168,6 +204,11 @@ log("gameplay", "all sessions", f"{active['skipped_static_min'].sum():.0f} min s
     "subtracted from session time; rates use active minutes")
 
 tags = tags[tags["participant"].isin(included)]
+tags = shift(tags, ["t_s"])
+early = tags["t_s"] < 0
+if early.any():
+    log("gameplay", "tags", f"{early.sum()} tag(s) fall before play started", "removed")
+tags = tags[~early]
 n0 = len(tags)
 tags = tags.drop_duplicates(["participant", "session", "t_s", "event", "coder"])
 if n0 > len(tags):
