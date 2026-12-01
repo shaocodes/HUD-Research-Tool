@@ -76,31 +76,63 @@ demo["participant"] = demo["participant"].map(norm_pid)
 for pid in demo.loc[demo.duplicated("participant"), "participant"]:
     log("demographics", pid, "duplicate form submission", "kept the first one")
 demo = demo.drop_duplicates("participant").copy()
-demo["age"] = pd.to_numeric(demo["age"])
-demo["expertise"] = pd.to_numeric(demo["expertise"])
+def age_of(raw):
+    """A number, or a form choice such as '18 years old or above' (read as 18) / 'Below 18' (read as 17)."""
+    t = str(raw).strip().lower()
+    nums = re.findall(r"\d+", t)
+    if not nums:
+        return np.nan
+    n = float(nums[0])
+    if any(w in t for w in ("below", "under", "less than")):
+        return n - 1
+    return n
+
+
+demo["age"] = demo["age"].map(age_of)
+demo["expertise"] = pd.to_numeric(demo["expertise"], errors="coerce")
 fail = (demo["age"] < 18) | demo["motion_sickness"].str.lower().eq("yes") | demo["consent"].str.lower().ne("yes")
 for _, r in demo[fail].iterrows():
     why = "under 18" if r["age"] < 18 else ("history of motion sickness" if r["motion_sickness"].lower() == "yes" else "no consent")
     log("screening", r["participant"], why, "screened out, never assigned")
 demo = demo[~fail].copy()
-demo["genre"] = demo["genre"].str.strip().str.lower().map(
-    {"open-world": "Open-world", "open world": "Open-world", "fps": "FPS", "action-adventure": "Action-adventure",
-     "rpg": "RPG"}).fillna("Other")
+def genre_of(raw):
+    """The first genre ticked on the form counts as the primary one."""
+    first = str(raw).split(",")[0].strip().lower()
+    for key, name in (("open", "Open-world"), ("fps", "FPS"), ("first-person", "FPS"), ("action", "Action-adventure"),
+                      ("rpg", "RPG"), ("role", "RPG"), ("rts", "RTS"), ("strategy", "RTS")):
+        if key in first:
+            return name
+    return "Other"
+
+
+demo["genres_all"] = demo["genre"]
+demo["plays_open_world"] = demo["genre"].str.lower().str.contains("open").astype(int)
+demo["genre"] = demo["genre"].map(genre_of)
 
 
 def hours(raw, pid):
-    nums = re.findall(r"\d+", str(raw))
+    """A number, or a form range: '1-4 hours' is read as its middle (2.5), '20+ hours' as 20."""
+    t = str(raw)
+    nums = [float(x) for x in re.findall(r"\d+", t)]
     if not nums:
         log("demographics", pid, "weekly hours left blank", "kept participant, hours missing")
         return np.nan
-    if not str(raw).strip().isdigit():
-        log("demographics", pid, f"weekly hours written as '{raw}'", f"read as {nums[0]}")
-    return float(nums[0])
+    if len(nums) >= 2:
+        return (nums[0] + nums[1]) / 2
+    return nums[0]
 
 
 demo["hours_per_week"] = [hours(h, p) for h, p in zip(demo["hours_raw"], demo["participant"])]
-demo["expertise_group"] = np.where(demo["expertise"] >= EXPERT_CUTOFF, "More experienced", "Less experienced")
-demo = demo[["participant", "age", "genre", "hours_per_week", "expertise", "expertise_group"]]
+# expertise: the self-rating when the form has it, otherwise weekly hours of play
+HOURS_CUTOFF = 10          # 10+ hours a week counts as more experienced when no self-rating was given
+no_rating = demo["expertise"].isna()
+if no_rating.any():
+    log("demographics", f"{no_rating.sum()} participant(s)", "self-rated expertise left blank",
+        f"expertise group taken from weekly hours ({HOURS_CUTOFF}+ hours = more experienced)")
+more = np.where(no_rating, demo["hours_per_week"] >= HOURS_CUTOFF, demo["expertise"] >= EXPERT_CUTOFF)
+demo["expertise_group"] = np.where(more, "More experienced", "Less experienced")
+demo = demo[["participant", "age", "genre", "genres_all", "plays_open_world", "hours_per_week", "expertise",
+             "expertise_group"]]
 
 # ---------------------------------------------------------------- 2. sessions
 sess = pd.read_csv(RAW / "session_log.csv", dtype=str, keep_default_na=False)
@@ -111,8 +143,7 @@ sess["hud"] = sess["hud_condition"].map(norm_hud)
 excluded = {}
 for pid, g in sess.groupby("participant"):
     if len(g) < 2:
-        excluded[pid] = "completed only one session"
-        continue
+        log("session check", pid, "only one session logged so far", "kept; paired comparisons wait for the second session")
     for _, r in g.iterrows():
         want = DESIGN[r["group"]][r["session"] - 1]
         if (r["game"], r["hud"]) != want:
@@ -121,6 +152,10 @@ for pid, why in excluded.items():
     log("session check", pid, why, "participant excluded and replaced")
 sess = sess[~sess["participant"].isin(excluded)].copy()
 included = set(sess["participant"])
+if not included:
+    raise SystemExit("\nNo participant can be analysed yet. Each participant needs a row in raw/screening_demographics.csv "
+                     "(Step 3: Screening / demographics -> Template, fill it in, Add CSV) and a session in the session log. "
+                     "Fill those in, then click Run again.")
 sess = sess.merge(demo, on="participant", how="left")
 sess["duration_s"] = SESSION_LENGTH_S
 
@@ -280,7 +315,10 @@ sa_s = sa.groupby(["participant", "session"]).agg(sa_accuracy=("correct", "mean"
 sa_lvl = sa.groupby(["participant", "session", "level"])["correct"].mean().unstack().rename(columns=lambda c: "sa_" + c.lower()).reset_index()
 
 # ---------------------------------------------------------------- 5. interview codes
-iv = pd.read_csv(RAW / "interview_codes.csv", keep_default_na=False)
+try:
+    iv = pd.read_csv(RAW / "interview_codes.csv", keep_default_na=False)
+except pd.errors.EmptyDataError:
+    iv = pd.DataFrame(columns=["participant", "session", "question", "excerpt", "code", "theme", "coder"])
 iv["participant"] = iv["participant"].map(norm_pid)
 iv["code_key"] = iv["code"].str.strip().str.lower()
 canonical = iv.groupby("code_key")["code"].agg(lambda s: s.str.strip().value_counts().index[0])

@@ -38,17 +38,19 @@ FILLER_PHRASES = r"(?:like|you know|i mean|kinda like)"
 LINE = re.compile(r"^\[(\d{2}:\d{2})\]\s*([^:]+):\s*(.*)$")
 QNUM = re.compile(r"\bQ(\d{1,2})\.")
 
-roster = pd.read_csv(RAW / "participant_roster.csv")
+roster = pd.read_csv(RAW / "participant_roster.csv", dtype=str, keep_default_na=False)
 sessions = pd.read_csv(CLEAN / "sessions.csv")
 keep = set(zip(sessions["participant"], sessions["session"]))
 
 # replacement patterns, longest first so full names go before first names
-full_names = {n: "[participant]" for n in roster["full_name"]}
+full_names = {n: "[participant]" for n in roster["full_name"] if n.strip()}
 part_names = {}
 for n in roster["full_name"]:
     for piece in n.split():
+        if len(piece) < 2:
+            continue
         part_names[piece] = "[name]"
-tags = {t: "[username]" for t in roster["gamer_tag"]}
+tags = {t: "[username]" for t in roster["gamer_tag"] if t.strip()}
 REPLACE = sorted({**part_names, **full_names, **tags}.items(), key=lambda kv: -len(kv[0]))
 
 

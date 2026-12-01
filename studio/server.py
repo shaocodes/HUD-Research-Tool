@@ -368,6 +368,14 @@ def group_push():
     return f"Sent {n_sess} sessions and {n_work} tagging records to the group."
 
 
+def group_pull_soft():
+    """Before a run: get the group's work if Supabase answers, otherwise carry on with this computer's tags."""
+    try:
+        return group_pull()
+    except Exception as e:  # noqa: BLE001
+        return f"Skipped getting the group's work ({e}). Running with this computer's tagging only."
+
+
 def group_pull():
     """Bring the group's tags, codes and codebook down into this computer's store."""
     cfg = sb_config()
@@ -616,7 +624,7 @@ class H(BaseHTTPRequestHandler):
             d = self.jbody()
             cmds = []
             if d.get("pull") and group_ready():
-                cmds.append(("", group_pull))
+                cmds.append(("", group_pull_soft))
             if d.get("use_app", True):
                 cmds.append(("", sync_app_to_raw))
             cmds.append(("Cleaning, gaze, keywords, analysis", ["scripts/run_all.py"]))

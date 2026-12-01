@@ -109,9 +109,12 @@ def import_export(folder):
         for it in d.get("items", []):
             codes.append({"participant": d["participant"], "session": d["session"], "question": it["question"],
                           "excerpt": it["excerpt"], "code": it["code"], "theme": it["theme"], "coder": d["coder"]})
-    pd.DataFrame(tags).to_csv(RAW / "gameplay_tags.csv", index=False)
-    pd.DataFrame(skips).to_csv(RAW / "gameplay_exclusions.csv", index=False)
-    pd.DataFrame(codes).to_csv(RAW / "interview_codes.csv", index=False)
+    pd.DataFrame(tags, columns=["participant", "session", "t_s", "event", "category", "note", "coder"]
+                 ).to_csv(RAW / "gameplay_tags.csv", index=False)
+    pd.DataFrame(skips, columns=["participant", "session", "start_s", "end_s", "reason", "coder"]
+                 ).to_csv(RAW / "gameplay_exclusions.csv", index=False)
+    pd.DataFrame(codes, columns=["participant", "session", "question", "excerpt", "code", "theme", "coder"]
+                 ).to_csv(RAW / "interview_codes.csv", index=False)
     if prac:
         pd.DataFrame(prac).to_csv(RAW / "practice_tags.csv", index=False)
     print(f"app_sync import: {len(tags)} tags, {len(skips)} skipped segments, {len(codes)} codes, {len(prac)} practice tags -> raw/")

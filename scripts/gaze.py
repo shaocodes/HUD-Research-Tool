@@ -88,6 +88,14 @@ for r in metrics.itertuples():
     h, _, _ = np.histogram2d(g["y"], g["x"], bins=[GRID_Y, GRID_X], range=[[0, 1], [0, 1]])
     grids.setdefault((r.game, r.hud), []).append(h / h.sum())
 
+if not shares:
+    pd.DataFrame(glog).to_csv(CLEAN / "gaze_cleaning_log.csv", index=False)
+    main_log.loc[len(main_log)] = ["gaze", "all sessions", "no usable gaze files in raw/gaze yet",
+                                   "gaze measures left blank; add Pxx_Sy.csv files to raw/gaze"]
+    main_log.to_csv(log_path, index=False)
+    print("gaze.py: no gaze files yet (raw/gaze/Pxx_Sy.csv), gaze skipped")
+    raise SystemExit(0)
+
 sh = pd.DataFrame(shares)
 sh.to_csv(CLEAN / "gaze_aoi.csv", index=False)
 pd.DataFrame(glog).to_csv(CLEAN / "gaze_cleaning_log.csv", index=False)

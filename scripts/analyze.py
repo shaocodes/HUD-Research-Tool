@@ -15,7 +15,7 @@ results are read from the direction counts and the interviews, not from p.
   E  practice clips: each tagger vs the reference answer key
   F  interview themes by condition + saturation
   G  gaze share per area of interest
-  H  hypothesis tests (Wilcoxon signed-rank, Bonferroni alpha = 0.05/3) + power
+  H  hypothesis tests (Wilcoxon signed-rank, Bonferroni alpha = 0.05/k) + power
      -- read as association ("participants with the full HUD tended to ..."),
         never as cause; edit HYPOTHESES below to match the RQs
 
@@ -47,9 +47,8 @@ MATCH_WINDOW_S = 3       # a practice tag counts if within 3 s of the reference 
 # ---- hypotheses: edit to match the research questions ------------------------------
 # (label, column in session_metrics, what the hypothesis says, RQ it answers)
 HYPOTHESES = [
-    ("H1", "sa_accuracy", "HUD condition is associated with a difference in situation-awareness accuracy", "CI-RQ3 (comprehension)"),
-    ("H2", "navigation_error_per_min", "HUD condition is associated with a difference in navigation errors per active minute", "CI-RQ3 / RQ4 (comprehension, unintended actions)"),
-    ("H3", "gaze_game_world", "HUD condition is associated with a difference in the share of gaze on the game world", "CI-RQ3 (immersion)"),
+    ("H1", "sa_accuracy", "HUD condition is associated with a difference in situation-awareness accuracy", "Main RQ (HUD information comprehension)"),
+    ("H2", "gaze_game_world", "HUD condition is associated with a difference in visual attention to the game world (share of gaze)", "Main RQ (immersion)"),
 ]
 ALPHA = 0.05                   # family-wise, two-tailed
 LIT_EFFECT_D = 0.65            # from the paper: between medium (0.5) and large (0.8), Caroux et al. 2022 etc.
@@ -77,7 +76,10 @@ MEASURES = [
 
 
 def paired(col):
-    return m.pivot_table(index="participant", columns="hud", values=col).dropna()
+    if col not in m.columns:
+        return pd.DataFrame(columns=["full", "minimal"])
+    return (m.pivot_table(index="participant", columns="hud", values=col)
+            .reindex(columns=["full", "minimal"]).dropna())
 
 
 def rank_biserial(d):
