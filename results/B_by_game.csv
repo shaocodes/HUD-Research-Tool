@@ -1,0 +1,33 @@
+measure,column,game,hud,median,n
+Full-map opens,full_map_open_per_min,GTA V,full,0.0,4
+Full-map opens,full_map_open_per_min,GTA V,minimal,0.0,5
+Full-map opens,full_map_open_per_min,Cyberpunk 2077,full,0.0,5
+Full-map opens,full_map_open_per_min,Cyberpunk 2077,minimal,0.6799,4
+Navigation errors,navigation_error_per_min,GTA V,full,0.072,4
+Navigation errors,navigation_error_per_min,GTA V,minimal,0.25,5
+Navigation errors,navigation_error_per_min,Cyberpunk 2077,full,0.0553,5
+Navigation errors,navigation_error_per_min,Cyberpunk 2077,minimal,0.0788,4
+Hesitations,hesitation_per_min,GTA V,full,0.0,4
+Hesitations,hesitation_per_min,GTA V,minimal,0.15,5
+Hesitations,hesitation_per_min,Cyberpunk 2077,full,0.1659,5
+Hesitations,hesitation_per_min,Cyberpunk 2077,minimal,0.1806,4
+Missed prompts,missed_prompt_per_min,GTA V,full,0.0,4
+Missed prompts,missed_prompt_per_min,GTA V,minimal,0.0,5
+Missed prompts,missed_prompt_per_min,Cyberpunk 2077,full,0.0,5
+Missed prompts,missed_prompt_per_min,Cyberpunk 2077,minimal,0.025,4
+Unintended actions,unintended_action_per_min,GTA V,full,0.028,4
+Unintended actions,unintended_action_per_min,GTA V,minimal,0.0514,5
+Unintended actions,unintended_action_per_min,Cyberpunk 2077,full,0.0,5
+Unintended actions,unintended_action_per_min,Cyberpunk 2077,minimal,0.0,4
+Time to objective,time_to_objective_s,GTA V,full,568.2,3
+Time to objective,time_to_objective_s,GTA V,minimal,1140.1,1
+Time to objective,time_to_objective_s,Cyberpunk 2077,full,,0
+Time to objective,time_to_objective_s,Cyberpunk 2077,minimal,,0
+Objective completion,objective_completion,GTA V,full,1.0,3
+Objective completion,objective_completion,GTA V,minimal,0.0,5
+Objective completion,objective_completion,Cyberpunk 2077,full,0.0,5
+Objective completion,objective_completion,Cyberpunk 2077,minimal,0.0,3
+Menu breaks,menu_break_per_min,GTA V,full,0.1547,4
+Menu breaks,menu_break_per_min,GTA V,minimal,0.05,5
+Menu breaks,menu_break_per_min,Cyberpunk 2077,full,0.2901,5
+Menu breaks,menu_break_per_min,Cyberpunk 2077,minimal,0.325,4

@@ -1,0 +1,8 @@
+event,event_code,kappa,agreement
+full_map_open,0.0,0.808,0.981
+navigation_error,1.0,-0.01,0.976
+hesitation,2.0,0.247,0.986
+missed_prompt,3.0,-0.003,0.993
+unintended_action,4.0,-0.01,0.976
+menu_break,5.0,0.415,0.957
+all events,,0.475,0.978

@@ -380,6 +380,125 @@ if len(S):
   fig.savefig(FIG / "fig_saturation.png", dpi=300)
   plt.close(fig)
 
+
+# more figures (breadth): event overview, by game, by expertise, map use over time, coder agreement ----------
+EVENTS = [("full_map_open_per_min", "Full-map opens"), ("navigation_error_per_min", "Navigation errors"),
+          ("hesitation_per_min", "Hesitations"), ("missed_prompt_per_min", "Missed prompts"),
+          ("unintended_action_per_min", "Unintended actions"), ("menu_break_per_min", "Menu breaks")]
+EVENTS = [e for e in EVENTS if e[0] in m.columns]
+
+
+def dots(ax, x, vals, color):
+    vals = np.asarray(vals, dtype=float)
+    vals = vals[~np.isnan(vals)]
+    jit = (np.arange(len(vals)) - (len(vals) - 1) / 2) * (0.18 / max(len(vals) - 1, 1))
+    ax.scatter(x + jit, vals, s=16, color=color, edgecolor="white", linewidth=.6, zorder=3, alpha=.9)
+
+
+if EVENTS:
+    fig, ax = plt.subplots(figsize=(13, 5.5))
+    x = np.arange(len(EVENTS))
+    for off, hud, c, lab in ((-.2, "full", C_FULL, "Full HUD"), (.2, "minimal", C_MIN, "Minimal HUD")):
+        vals = [m[m["hud"] == hud][col] for col, _ in EVENTS]
+        ax.bar(x + off, [v.mean() for v in vals], width=.38, color=c, alpha=.35, label=f"{lab} (mean)")
+        for xi, v in zip(x, vals):
+            dots(ax, xi + off, v, c)
+    ax.set_xticks(x, [n for _, n in EVENTS])
+    ax.set_ylabel("Events per minute of active play")
+    ax.set_xlabel("Gameplay event")
+    ax.set_title("Gameplay events by HUD condition (bars = mean, dots = participants)", loc="left", color=INK)
+    ax.legend(frameon=False)
+    ax.grid(axis="y", color=GRID, lw=.6)
+    fig.tight_layout()
+    fig.savefig(FIG / "fig_event_rates.png", dpi=300)
+    plt.close(fig)
+
+BY_GAME = [e for e in EVENTS if e[0] in ("navigation_error_per_min", "full_map_open_per_min", "hesitation_per_min", "menu_break_per_min")]
+if BY_GAME:
+    fig, axes = plt.subplots(1, len(BY_GAME), figsize=(3.9 * len(BY_GAME), 5), squeeze=False)
+    for ax, (col, name) in zip(axes[0], BY_GAME):
+        for i, game in enumerate(["GTA V", "Cyberpunk 2077"]):
+            for off, hud, c in ((-.2, "full", C_FULL), (.2, "minimal", C_MIN)):
+                v = m[(m["game"] == game) & (m["hud"] == hud)][col]
+                ax.bar(i + off, v.mean(), width=.38, color=c, alpha=.35)
+                dots(ax, i + off, v, c)
+        ax.set_xticks([0, 1], ["GTA V", "Cyberpunk 2077"])
+        ax.set_xlabel("Game")
+        ax.set_ylabel(f"{name}\nper minute of active play")
+        ax.set_title(name, loc="left", color=INK)
+        ax.grid(axis="y", color=GRID, lw=.6)
+    axes[0][0].legend(handles=[plt.Rectangle((0, 0), 1, 1, color=C_FULL, alpha=.5), plt.Rectangle((0, 0), 1, 1, color=C_MIN, alpha=.5)],
+                      labels=["Full HUD", "Minimal HUD"], frameon=False, loc="upper left")
+    fig.text(0.01, 0.01, "Each game was played under one HUD condition per participant; bars are means, dots are participants.",
+             fontsize=10.5, color=INK2)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(FIG / "fig_by_game.png", dpi=300)
+    plt.close(fig)
+
+EXP = [e for e in EVENTS if e[0] in ("navigation_error_per_min", "full_map_open_per_min", "hesitation_per_min")]
+if EXP and m["expertise_group"].notna().any():
+    C_LESS, C_MORE = "#8a5cc2", "#2b9e8f"
+    fig, axes = plt.subplots(1, len(EXP), figsize=(4.2 * len(EXP), 5), squeeze=False)
+    for ax, (col, name) in zip(axes[0], EXP):
+        w = paired(col)
+        d = (w["minimal"] - w["full"])
+        for i, (g, c) in enumerate((("Less experienced", C_LESS), ("More experienced", C_MORE))):
+            v = d[d.index.map(grp) == g]
+            if len(v):
+                ax.plot([i - .25, i + .25], [v.median()] * 2, color=INK, lw=3, zorder=4)
+            dots(ax, i, v, c)
+        ax.axhline(0, color=INK2, lw=1, ls="--")
+        ax.set_xticks([0, 1], ["Less\nexperienced", "More\nexperienced"])
+        ax.set_ylabel(f"Change in {name.lower()} per minute\n(minimal minus full)")
+        ax.set_title(name, loc="left", color=INK)
+        ax.grid(axis="y", color=GRID, lw=.6)
+    fig.text(0.01, 0.01, "Above the dashed line = more with the minimal HUD. Black bars are medians. "
+             "Experience groups use weekly play hours where no self-rating was given.", fontsize=10.5, color=INK2)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.savefig(FIG / "fig_by_expertise.png", dpi=300)
+    plt.close(fig)
+
+maps = ev_a[ev_a["event"].map(EV) == "full_map_open"] if len(ev_a) else ev_a
+if len(maps):
+    sess_hud = m.set_index(["participant", "session"])["hud"]
+    grid_min = np.arange(0, SESSION_S / 60 + 1)
+    fig, ax = plt.subplots(figsize=(10, 5))
+    for hud, c, lab in (("full", C_FULL, "Full HUD"), ("minimal", C_MIN, "Minimal HUD")):
+        keys = [k for k, h in sess_hud.items() if h == hud]
+        curves = []
+        for pk in keys:
+            t = np.sort(maps[(maps["participant"] == pk[0]) & (maps["session"] == pk[1])]["t_s"].values / 60)
+            curves.append(np.searchsorted(t, grid_min, side="right"))
+        if curves:
+            ax.step(grid_min, np.mean(curves, axis=0), where="post", color=c, lw=2.5, label=f"{lab} (mean of {len(curves)} sessions)")
+    ax.set_xlabel("Minutes into the session")
+    ax.set_ylabel("Full-map opens so far (cumulative)")
+    ax.set_xlim(0, SESSION_S / 60)
+    ax.set_title("How often players opened the full map over the session", loc="left", color=INK)
+    ax.legend(frameon=False, loc="upper left")
+    ax.grid(color=GRID, lw=.6)
+    fig.tight_layout()
+    fig.savefig(FIG / "fig_map_use_over_time.png", dpi=300)
+    plt.close(fig)
+
+Dk = D[D["event"] != "all events"].dropna(subset=["kappa"]) if len(D) else D
+if len(Dk):
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    y = np.arange(len(Dk))
+    ax.barh(y, Dk["kappa"], color=[C_FULL if k >= .6 else "#b9b7b0" for k in Dk["kappa"]], height=.6)
+    ax.axvline(.6, color=INK2, lw=1.2, ls="--", label="0.60 = substantial agreement")
+    ax.set_yticks(y, Dk["event"].str.replace("_", " ").str.capitalize())
+    ax.invert_yaxis()
+    ax.set_xlim(min(-.1, Dk["kappa"].min() - .05), 1)
+    ax.set_xlabel("Cohen's kappa (10-second intervals)")
+    overall = D[D["event"] == "all events"]["kappa"]
+    ax.set_title(f"Agreement between Coder A and Coder B (overall κ = {overall.iloc[0]:.2f})" if len(overall) else
+                 "Agreement between Coder A and Coder B", loc="left", color=INK)
+    ax.legend(frameon=False, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(FIG / "fig_coder_agreement.png", dpi=300)
+    plt.close(fig)
+
 # dashboard files --------------------------------------------------------------------
 
 

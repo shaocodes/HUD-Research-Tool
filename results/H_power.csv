@@ -1,0 +1,9 @@
+item,value
+Participants (pairs) per test,9.0
+Hypotheses tested (Bonferroni k),2.0
+Alpha per tail (0.025 / k),0.0125
+Critical z (z-table),2.241
+Smallest possible p with this n (all move one way),0.00391
+Smallest detectable effect d_z at 80% power,1.03
+Power for literature effect d_z = 0.65,0.385
+Pairs needed for 80% power at d_z = 0.65,23.0

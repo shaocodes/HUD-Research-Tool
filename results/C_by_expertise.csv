@@ -1,0 +1,17 @@
+measure,column,expertise_group,n,median_change
+Full-map opens,full_map_open_per_min,Less experienced,6,0.1264
+Full-map opens,full_map_open_per_min,More experienced,3,0.0
+Navigation errors,navigation_error_per_min,Less experienced,6,0.1278
+Navigation errors,navigation_error_per_min,More experienced,3,0.142
+Hesitations,hesitation_per_min,Less experienced,6,0.098
+Hesitations,hesitation_per_min,More experienced,3,0.0622
+Missed prompts,missed_prompt_per_min,Less experienced,6,0.0
+Missed prompts,missed_prompt_per_min,More experienced,3,0.0
+Unintended actions,unintended_action_per_min,Less experienced,6,0.0
+Unintended actions,unintended_action_per_min,More experienced,3,-0.0503
+Time to objective,time_to_objective_s,Less experienced,0,
+Time to objective,time_to_objective_s,More experienced,0,
+Objective completion,objective_completion,Less experienced,4,0.0
+Objective completion,objective_completion,More experienced,3,0.0
+Menu breaks,menu_break_per_min,Less experienced,6,0.0548
+Menu breaks,menu_break_per_min,More experienced,3,-0.2901
