@@ -39,8 +39,6 @@ DESIGN = {1: [("Cyberpunk 2077", "full"), ("GTA V", "minimal")], 2: [("GTA V", "
 CSV_SLOTS = {  # name -> (what it is, needed for)
     "session_log.csv": ("Session log (built for you from the Recordings tab)", "design check"),
     "screening_demographics.csv": ("Screening form export (Google Forms CSV)", "expertise groups"),
-    "sa_responses.csv": ("HUD comprehension answers (participant, session, question, level, answer)", "comprehension scores"),
-    "sa_answer_key.csv": ("Correct answers per session (participant, session, question, correct_answer)", "comprehension scores"),
     "participant_roster.csv": ("PRIVATE: real names and gamer tags, used only to remove names", "anonymising transcripts"),
     "aoi_regions.csv": ("HUD box positions per game and HUD (measure from a screenshot)", "gaze maps"),
 }
@@ -72,6 +70,48 @@ def write_doc(col, id_, body):
 def list_docs(col):
     d = DB / col
     return [{"id": f.stem, "data": json.loads(f.read_text(encoding="utf-8"))} for f in sorted(d.glob("*.json"))] if d.exists() else []
+
+
+def import_tags_csv(kind, data):
+    """A groupmate's gameplay_tags.csv or gameplay_exclusions.csv -> tag sets in this Studio.
+
+    Rows land in '<P>_S<n>__<coder>__import' sets. A session/coder that this computer tagged itself
+    (or already has from someone) is left alone, so tags are never doubled or overwritten.
+    """
+    rows = list(csv.DictReader(io.StringIO(data.decode("utf-8-sig"))))
+    need = {"participant", "session", "coder"} | ({"t_s", "event"} if kind == "tags" else {"start_s", "end_s", "reason"})
+    if not rows or not need <= set(rows[0]):
+        return {"error": f"This does not look like gameplay_{'tags' if kind == 'tags' else 'exclusions'}.csv "
+                         f"(needs columns {', '.join(sorted(need))})."}
+    groups, skipped = {}, set()
+    for r in rows:
+        pid, coder = pid_ok(r["participant"]), str(r["coder"]).strip().upper()[:1] or "A"
+        if not pid or not str(r["session"]).strip().isdigit():
+            continue
+        ses = int(r["session"])
+        own = [f for f in (DB / "tagsets").glob(f"{pid}_S{ses}__{coder}__*.json")
+               if not f.stem.endswith(("__import", "__sample"))] if (DB / "tagsets").exists() else []
+        if own:
+            skipped.add(f"{pid} S{ses} ({coder})")
+            continue
+        groups.setdefault((pid, ses, coder), []).append(r)
+    n = 0
+    for (pid, ses, coder), rs in groups.items():
+        did = f"{pid}_S{ses}__{coder}__import"
+        doc = read_doc("tagsets", did) or {"session_id": f"{pid}_S{ses}", "participant": pid, "session": ses,
+                                           "clip": None, "kind": "study", "coder": coder, "by": "import",
+                                           "tags": [], "skips": []}
+        if kind == "tags":
+            doc["tags"] = [{"t_s": float(r["t_s"]), "event": r["event"], "note": r.get("note", "")} for r in rs]
+        else:
+            doc["skips"] = [{"start_s": float(r["start_s"]), "end_s": float(r["end_s"]), "reason": r["reason"]} for r in rs]
+        doc["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        write_doc("tagsets", did, doc)
+        n += len(rs)
+    msg = f"Imported {n} {'tags' if kind == 'tags' else 'skipped segments'} into {len(groups)} session(s)."
+    if skipped:
+        msg += f" Kept your own tagging for {', '.join(sorted(skipped))}."
+    return {"ok": True, "message": msg}
 
 
 def csv_rows(path):
@@ -376,6 +416,15 @@ def group_pull_soft():
         return f"Skipped getting the group's work ({e}). Running with this computer's tagging only."
 
 
+def is_dummy(col, did, body):
+    """The demo's sample work: tag/code sets made 'by sample', sample sessions and the sample codebook."""
+    if did.endswith("__sample") or (body or {}).get("by") == "sample":
+        return True
+    if col == "sessions" and str((body or {}).get("transcript_raw", "")).startswith("Participant: P"):
+        return True
+    return col == "codebook" and (body or {}).get("updated_at") == "2026-11-11T00:00:00Z"
+
+
 def group_pull():
     """Bring the group's tags, codes and codebook down into this computer's store."""
     cfg = sb_config()
@@ -387,6 +436,8 @@ def group_pull():
     n_tags = n_codes = n_sess = 0
     for row in got:
         col, did, body = row["collection"], row["id"], row["data"]
+        if is_dummy(col, did, body):
+            continue              # sample data left in Supabase from the demo; never bring it down
         if col == "sessions":
             # a session this computer already has keeps its own copy: it holds the local video path and answers
             if read_doc("sessions", did) is None:
@@ -603,6 +654,9 @@ class H(BaseHTTPRequestHandler):
             pp, s = key.split("_S")
             n = refresh_session_from_transcript(pp, int(s))
             return self.send_json({"ok": True, "answers": n})
+        if p == "/api/import_tags":
+            kind = "skips" if q.get("kind") == "skips" else "tags"
+            return self.send_json(import_tags_csv(kind, self.body()))
         if p == "/api/upload_csv":
             name = Path(q.get("name", "")).name
             if name not in CSV_SLOTS:

@@ -1,0 +1,14 @@
+measure,column,unit,indicates,n_pairs,full_median,minimal_median,median_change,higher_in_minimal,lower_in_minimal,no_change,rank_biserial_r,p_exploratory,direction
+Full-map opens,full_map_open_per_min,per min,Comprehension,9,0.0,0.1029,0.1029,5,2,2,0.7857,0.0781,mixed
+Navigation errors,navigation_error_per_min,per min,Comprehension,9,0.058,0.1608,0.142,7,2,0,0.6889,0.0742,mixed
+Hesitations,hesitation_per_min,per min,Comprehension,9,0.054,0.1612,0.0622,6,3,0,0.3333,0.4258,mixed
+Missed prompts,missed_prompt_per_min,per min,Comprehension,9,0.0,0.0,0.0,2,2,5,0.0,1.0,mixed
+Unintended actions,unintended_action_per_min,per min,Comprehension,9,0.0,0.0,0.0,3,4,2,-0.3571,0.4688,mixed
+Time to objective,time_to_objective_s,s,Comprehension,0,,,,0,0,0,0.0,,higher with minimal (all or all but one)
+Objective completion,objective_completion,proportion,Comprehension,7,0.0,0.0,0.0,1,2,4,-0.3333,1.0,mixed
+SA accuracy (all),sa_accuracy,proportion,Comprehension,0,,,,0,0,0,0.0,,higher with minimal (all or all but one)
+SA perception,sa_perception,proportion,Comprehension,0,,,,0,0,0,0.0,,higher with minimal (all or all but one)
+SA comprehension,sa_comprehension,proportion,Comprehension,0,,,,0,0,0,0.0,,higher with minimal (all or all but one)
+SA projection,sa_projection,proportion,Comprehension,0,,,,0,0,0,0.0,,higher with minimal (all or all but one)
+Menu breaks,menu_break_per_min,per min,Immersion,9,0.2236,0.1608,0.05,5,4,0,-0.1111,0.8203,mixed
+Gaze on game world,gaze_game_world,share,Immersion,0,,,,0,0,0,0.0,,higher with minimal (all or all but one)

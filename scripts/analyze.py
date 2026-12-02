@@ -47,7 +47,7 @@ MATCH_WINDOW_S = 3       # a practice tag counts if within 3 s of the reference 
 # ---- hypotheses: edit to match the research questions ------------------------------
 # (label, column in session_metrics, what the hypothesis says, RQ it answers)
 HYPOTHESES = [
-    ("H1", "sa_accuracy", "HUD condition is associated with a difference in situation-awareness accuracy", "Main RQ (HUD information comprehension)"),
+    ("H1", "navigation_error_per_min", "HUD condition is associated with a difference in navigation errors per active minute", "Main RQ (HUD information comprehension)"),
     ("H2", "gaze_game_world", "HUD condition is associated with a difference in visual attention to the game world (share of gaze)", "Main RQ (immersion)"),
 ]
 ALPHA = 0.05                   # family-wise, two-tailed
@@ -56,7 +56,14 @@ POWER_TARGET = 0.80
 
 m = pd.read_csv(CLEAN / "session_metrics.csv")
 log = pd.read_csv(CLEAN / "cleaning_log.csv")
-iv = pd.read_csv(CLEAN / "interview_codes.csv")
+def read_or_empty(path, cols=()):
+    try:
+        return pd.read_csv(path)
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        return pd.DataFrame(columns=list(cols))
+
+
+iv = read_or_empty(CLEAN / "interview_codes.csv", ["participant", "session", "hud", "question", "code", "theme"])
 
 MEASURES = [
     ("Full-map opens", "full_map_open_per_min", "per min", "Comprehension"),
@@ -73,6 +80,8 @@ MEASURES = [
     ("Menu breaks", "menu_break_per_min", "per min", "Immersion"),
     ("Gaze on game world", "gaze_game_world", "share", "Immersion"),
 ]
+# keep only measures that have data (no SA test, no gaze files yet, etc.)
+MEASURES = [x for x in MEASURES if x[1] in m.columns and m[x[1]].notna().any()]
 
 
 def paired(col):
@@ -187,18 +196,21 @@ if ptags_path.exists() and (PRAC / "reference_events.csv").exists():
 # F themes + saturation --------------------------------------------------------
 n_p = m["participant"].nunique()
 coded = iv[iv["participant"].isin(m["participant"])]
-F = (coded.groupby(["theme", "hud"])["participant"].nunique().unstack(fill_value=0)
+if len(coded) == 0:
+    F = pd.DataFrame(columns=["theme", "share_full", "share_minimal", "mentions"])
+else:
+  F = (coded.groupby(["theme", "hud"])["participant"].nunique().unstack(fill_value=0)
      .reindex(columns=["full", "minimal"], fill_value=0) / n_p)
-F.columns = ["share_full", "share_minimal"]
-F["mentions"] = coded.groupby("theme").size()
-F = F.sort_values("mentions", ascending=False).reset_index()
+  F.columns = ["share_full", "share_minimal"]
+  F["mentions"] = coded.groupby("theme").size()
+  F = F.sort_values("mentions", ascending=False).reset_index()
 F.round(3).to_csv(RES / "F_themes_by_condition.csv", index=False)
 seen, S = set(), []
 for i, pid in enumerate(sorted(coded["participant"].unique()), start=1):
     new = set(coded.loc[coded["participant"] == pid, "code"]) - seen
     seen |= new
     S.append({"order": i, "participant": pid, "new_codes": len(new), "cumulative_codes": len(seen)})
-S = pd.DataFrame(S)
+S = pd.DataFrame(S, columns=["order", "participant", "new_codes", "cumulative_codes"])
 run, sat = 0, None
 for r in S.itertuples():
     run = run + 1 if r.new_codes == 0 else 0
@@ -207,8 +219,8 @@ for r in S.itertuples():
 S.to_csv(RES / "F_saturation.csv", index=False)
 
 # G gaze -------------------------------------------------------------------------
-gz = pd.read_csv(CLEAN / "gaze_aoi.csv")
-G = gz.groupby(["game", "hud", "aoi"])["share"].median().reset_index()
+gz = read_or_empty(CLEAN / "gaze_aoi.csv", ["game", "hud", "aoi", "share"])
+G = gz.groupby(["game", "hud", "aoi"])["share"].median().reset_index() if len(gz) else gz
 G.round(4).to_csv(RES / "G_gaze_share.csv", index=False)
 
 
@@ -305,11 +317,16 @@ mc.round(4).to_csv(CLEAN / "session_metrics_coded.csv", index=False)
 C_FULL, C_MIN, INK, INK2, GRID = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#e4e3df"
 plt.rcParams.update({"font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "axes.edgecolor": GRID, "axes.labelcolor": INK2, "xtick.color": INK2,
                      "ytick.color": INK2, "axes.spines.top": False, "axes.spines.right": False})
-fig, axes = plt.subplots(1, 4, figsize=(15, 5))
-for ax, (col, title, unit) in zip(axes, [("full_map_open_per_min", "Full-map opens", "Full-map opens\nper minute of active play"),
-                                         ("navigation_error_per_min", "Navigation errors", "Navigation errors\nper minute of active play"),
-                                         ("time_to_objective_s", "Time to objective", "Time to reach the objective\n(seconds)"),
-                                         ("sa_comprehension", "SA comprehension", "SA questions answered\ncorrectly (%)")]):
+PANELS = [("full_map_open_per_min", "Full-map opens", "Full-map opens\nper minute of active play"),
+          ("navigation_error_per_min", "Navigation errors", "Navigation errors\nper minute of active play"),
+          ("hesitation_per_min", "Hesitations", "Hesitations\nper minute of active play"),
+          ("time_to_objective_s", "Time to objective", "Time to reach the objective\n(seconds)"),
+          ("menu_break_per_min", "Menu breaks", "Menu breaks\nper minute of active play"),
+          ("sa_comprehension", "SA comprehension", "SA questions answered\ncorrectly (%)")]
+PANELS = [p_ for p_ in PANELS if p_[0] in set(A["column"]) and len(paired(p_[0]))][:4]
+fig, axes = plt.subplots(1, max(len(PANELS), 1), figsize=(3.75 * max(len(PANELS), 1), 5), squeeze=False)
+axes = axes[0]
+for ax, (col, title, unit) in zip(axes, PANELS):
     w = paired(col)
     if col.startswith("sa_"):
         w = w * 100                               # proportion -> percent
@@ -334,32 +351,34 @@ fig.tight_layout(rect=(0, 0.04, 1, 1))
 fig.savefig(FIG / "fig_paired_measures.png", dpi=300)
 plt.close(fig)
 
-fig, ax = plt.subplots(figsize=(9, 5.5))
-y = np.arange(len(F))
-ax.barh(y - .19, F["share_full"] * 100, height=.36, color=C_FULL, label="Full HUD")
-ax.barh(y + .19, F["share_minimal"] * 100, height=.36, color=C_MIN, label="Minimal HUD")
-ax.set_yticks(y, F["theme"])
-ax.invert_yaxis()
-ax.set_xlabel("Participants raising the theme (%)")
-ax.set_title("Themes by HUD condition", loc="left", color=INK)
-ax.legend(frameon=False, loc="lower right")
-fig.tight_layout()
-fig.savefig(FIG / "fig_themes.png", dpi=300)
-plt.close(fig)
+if len(F):
+  fig, ax = plt.subplots(figsize=(9, 5.5))
+  y = np.arange(len(F))
+  ax.barh(y - .19, F["share_full"] * 100, height=.36, color=C_FULL, label="Full HUD")
+  ax.barh(y + .19, F["share_minimal"] * 100, height=.36, color=C_MIN, label="Minimal HUD")
+  ax.set_yticks(y, F["theme"])
+  ax.invert_yaxis()
+  ax.set_xlabel("Participants raising the theme (%)")
+  ax.set_title("Themes by HUD condition", loc="left", color=INK)
+  ax.legend(frameon=False, loc="lower right")
+  fig.tight_layout()
+  fig.savefig(FIG / "fig_themes.png", dpi=300)
+  plt.close(fig)
 
-fig, ax = plt.subplots(figsize=(8.5, 5))
-ax.bar(S["order"], S["new_codes"], color="#c9c7c0", width=.6, label="New codes from this participant")
-ax.plot(S["order"], S["cumulative_codes"], color=C_FULL, lw=2.5, marker="o", ms=7, label="Total distinct codes")
-if sat:
-    ax.axvline(sat, color=INK2, lw=1.2, ls="--", label=f"Saturation (no new codes for {SATURATION_RUN} participants)")
-ax.set_xlabel("Participant (order of participation)")
-ax.set_ylabel("Number of interview codes")
-ax.set_xticks(S["order"])
-ax.legend(frameon=False, loc="center right")
-ax.set_title("New and total interview codes", loc="left", color=INK)
-fig.tight_layout()
-fig.savefig(FIG / "fig_saturation.png", dpi=300)
-plt.close(fig)
+if len(S):
+  fig, ax = plt.subplots(figsize=(8.5, 5))
+  ax.bar(S["order"], S["new_codes"], color="#c9c7c0", width=.6, label="New codes from this participant")
+  ax.plot(S["order"], S["cumulative_codes"], color=C_FULL, lw=2.5, marker="o", ms=7, label="Total distinct codes")
+  if sat:
+      ax.axvline(sat, color=INK2, lw=1.2, ls="--", label=f"Saturation (no new codes for {SATURATION_RUN} participants)")
+  ax.set_xlabel("Participant (order of participation)")
+  ax.set_ylabel("Number of interview codes")
+  ax.set_xticks(S["order"])
+  ax.legend(frameon=False, loc="center right")
+  ax.set_title("New and total interview codes", loc="left", color=INK)
+  fig.tight_layout()
+  fig.savefig(FIG / "fig_saturation.png", dpi=300)
+  plt.close(fig)
 
 # dashboard files --------------------------------------------------------------------
 
@@ -375,9 +394,9 @@ dump(C, "sample_by_expertise.json")
 dump(D, "sample_coder_agreement.json")
 dump(F, "sample_themes.json")
 dump(S.assign(saturation_point=sat), "sample_saturation.json")
-dump(pd.read_csv(CLEAN / "gaze_grid.csv"), "sample_gaze_grid.json")
+dump(read_or_empty(CLEAN / "gaze_grid.csv"), "sample_gaze_grid.json")
 dump(G, "sample_gaze_share.json")
-dump(pd.read_csv(RES / "K_keywords_by_condition.csv"), "sample_keywords.json")
+dump(read_or_empty(RES / "K_keywords_by_condition.csv"), "sample_keywords.json")
 dump(pd.read_csv(CLEAN / "cleaning_log.csv"), "sample_cleaning_log.json")
 gp = m[["participant", "session", "game", "hud", "active_min", "skipped_static_min", "skipped_no_gameplay_min",
         "skipped_corrupted_min", "gameplay_usable"]]

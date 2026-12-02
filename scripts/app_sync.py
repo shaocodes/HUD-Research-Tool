@@ -86,6 +86,8 @@ def load_docs(folder):
     for f in Path(folder).rglob("*.json"):
         body = json.loads(f.read_text(encoding="utf-8"))
         body = body.get("data", body) if isinstance(body, dict) else body
+        if f.stem.endswith("__sample") or (isinstance(body, dict) and body.get("by") == "sample"):
+            continue          # demo sample work, never part of the real data
         out.setdefault(f.parent.name, []).append((f.stem, body))
     return out
 

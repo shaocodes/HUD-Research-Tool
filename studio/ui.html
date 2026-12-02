@@ -468,6 +468,10 @@ function renderCheck(){
   }).join("") + `<div class="crow ${ST.tags?"ok":"miss"}"><div class="tick">${ST.tags?"✓":"!"}</div>
       <div class="what">Gameplay tags and interview codes<span>from step 2 · ${ST.tags} tags, ${ST.codes} codes</span></div>
       <div><button class="btn sm" id="goCode">Open step 2</button></div></div>
+    <div class="crow part"><div class="tick">+</div>
+      <div class="what">Import a groupmate's tagging<span>their <code>gameplay_tags.csv</code> and <code>gameplay_exclusions.csv</code>, added to yours (your own sessions are kept)</span></div>
+      <div class="acts"><label class="btn sm filebtn">Tags CSV<input type="file" accept=".csv" data-imp="tags"></label>
+        <label class="btn sm filebtn">Exclusions CSV<input type="file" accept=".csv" data-imp="skips"></label></div></div>
     <div class="crow ${ST.gaze_files?"ok":"part"}"><div class="tick">${ST.gaze_files?"✓":"·"}</div>
       <div class="what">Eye-tracking exports<span>one CSV per session in <code>raw\\gaze</code> · ${ST.gaze_files} found</span></div>
       <div><button class="btn sm" data-open="raw">Open raw folder</button></div></div>`;
@@ -475,6 +479,10 @@ function renderCheck(){
     const f=i.files[0]; if(!f) return;
     const r=await fetch("/api/upload_csv?name="+i.dataset.csv,{method:"POST",body:await f.arrayBuffer()});
     const j=await r.json(); toast(j.error?j.error:`${i.dataset.csv}: ${j.rows} rows`); refresh(true); });
+  $("check").querySelectorAll("[data-imp]").forEach(i=>i.onchange=async()=>{
+    const f=i.files[0]; if(!f) return;
+    const r=await fetch("/api/import_tags?kind="+i.dataset.imp,{method:"POST",body:await f.arrayBuffer()});
+    const j=await r.json(); toast(j.error||j.message); i.value=""; refresh(true); });
   const gc=$("goCode"); if(gc) gc.onclick=()=>show("code");
   bindOpen();
 }

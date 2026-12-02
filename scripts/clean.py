@@ -295,24 +295,37 @@ obj_s = obj.groupby(["participant", "session"]).agg(
     time_to_objective_s=("time_to_objective_s", "mean")).reset_index()
 
 # ---------------------------------------------------------------- 4. SA answers
-sa = pd.read_csv(RAW / "sa_responses.csv", dtype=str, keep_default_na=False)
-key = pd.read_csv(RAW / "sa_answer_key.csv", dtype=str, keep_default_na=False)
-for df in (sa, key):
-    df["participant"] = df["participant"].map(norm_pid)
-    df["session"] = df["session"].astype(int)
-sa = sa[sa["participant"].isin(included)].merge(key, on=["participant", "session", "question"])
-a = sa["answer"].str.strip().str.casefold()
-n_fmt = ((sa["answer"] != sa["correct_answer"]) & (a == sa["correct_answer"].str.strip().str.casefold())).sum()
-log("sa", "answers", f"{n_fmt} correct answers typed with different capitalisation or extra spaces",
-    "compared ignoring case and spaces, so they count as correct")
-blank = a == ""
-for _, r in sa[blank].iterrows():
-    log("sa", f"{r['participant']} S{r['session']} {r['question']}", "left blank", "left out of that session's score")
-sa = sa[~blank].copy()
-sa["dont_know"] = a[~blank].eq("i don't know").values
-sa["correct"] = (a[~blank].values == sa["correct_answer"].str.strip().str.casefold().values).astype(int)
-sa_s = sa.groupby(["participant", "session"]).agg(sa_accuracy=("correct", "mean"), sa_dont_know=("dont_know", "mean")).reset_index()
-sa_lvl = sa.groupby(["participant", "session", "level"])["correct"].mean().unstack().rename(columns=lambda c: "sa_" + c.lower()).reset_index()
+# optional: only when a situation-awareness test was given (sa_responses.csv + sa_answer_key.csv filled in)
+def _has_rows(path):
+    try:
+        return len(pd.read_csv(path)) > 0
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        return False
+
+
+if _has_rows(RAW / "sa_responses.csv") and _has_rows(RAW / "sa_answer_key.csv"):
+    sa = pd.read_csv(RAW / "sa_responses.csv", dtype=str, keep_default_na=False)
+    key = pd.read_csv(RAW / "sa_answer_key.csv", dtype=str, keep_default_na=False)
+    for df in (sa, key):
+        df["participant"] = df["participant"].map(norm_pid)
+        df["session"] = df["session"].astype(int)
+    sa = sa[sa["participant"].isin(included)].merge(key, on=["participant", "session", "question"])
+    a = sa["answer"].str.strip().str.casefold()
+    n_fmt = ((sa["answer"] != sa["correct_answer"]) & (a == sa["correct_answer"].str.strip().str.casefold())).sum()
+    log("sa", "answers", f"{n_fmt} correct answers typed with different capitalisation or extra spaces",
+        "compared ignoring case and spaces, so they count as correct")
+    blank = a == ""
+    for _, r in sa[blank].iterrows():
+        log("sa", f"{r['participant']} S{r['session']} {r['question']}", "left blank", "left out of that session's score")
+    sa = sa[~blank].copy()
+    sa["dont_know"] = a[~blank].eq("i don't know").values
+    sa["correct"] = (a[~blank].values == sa["correct_answer"].str.strip().str.casefold().values).astype(int)
+    sa_s = sa.groupby(["participant", "session"]).agg(sa_accuracy=("correct", "mean"), sa_dont_know=("dont_know", "mean")).reset_index()
+    sa_lvl = sa.groupby(["participant", "session", "level"])["correct"].mean().unstack().rename(columns=lambda c: "sa_" + c.lower()).reset_index()
+else:
+    sa = pd.DataFrame(columns=["participant", "session", "question", "answer", "correct"])
+    sa_s = pd.DataFrame(columns=["participant", "session"])
+    sa_lvl = pd.DataFrame(columns=["participant", "session"])
 
 # ---------------------------------------------------------------- 5. interview codes
 try:
